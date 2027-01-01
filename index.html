@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="classic-white">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- CSP：禁止外部脚本与外连，仅自定义书源规则需要 unsafe-eval；所有网络请求经主进程代理 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>小说阅读器 · NEURAL READER</title>
+<script src="theme-boot.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== 科技背景层 ===== -->
+<div class="bg-layer" aria-hidden="true">
+  <div class="bg-orb a"></div><div class="bg-orb b"></div>
+  <div class="bg-grid"></div>
+  <canvas id="particle-canvas"></canvas>
+</div>
+
+<!-- ===== 书架页 ===== -->
+<div id="shelf-page">
+  <div class="shelf-container">
+    <div class="hud-header">
+      <div class="brand">
+        <div class="brand-mark">◈</div>
+        <div>
+          <div class="hud-label">NEURAL READER // v2.0</div>
+          <h1 class="brand-title">我的<span>书架</span></h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="btn-import-txt">＋ 导入 txt</button>
+        <button class="btn-ghost" id="btn-open-search">🔍 在线搜书</button>
+        <button class="btn-ghost" id="btn-open-sources">⚙ 书源管理</button>
+        <button class="btn-ghost" id="btn-open-backup">⤓ 备份</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">LIBRARY / 藏书</div><div class="stat-value" id="stat-books">0<small>本</small></div></div>
+      <div class="stat-card"><div class="stat-label">CHAPTERS / 已读章节</div><div class="stat-value" id="stat-chapters">0<small>章</small></div></div>
+      <div class="stat-card"><div class="stat-label">READ TIME / 阅读时长</div><div class="stat-value" id="stat-time">0<small>分钟</small></div></div>
+      <div class="stat-card"><div class="stat-label">BOOKMARKS / 书签</div><div class="stat-value" id="stat-bookmarks">0<small>条</small></div></div>
+    </div>
+
+    <div class="shelf-toolbar">
+      <div class="toolbar-search">
+        <span style="color:var(--accent)">⌕</span>
+        <input id="shelf-search" type="text" placeholder="检索书名 / 作者…">
+      </div>
+      <select class="select-tech" id="shelf-sort">
+        <option value="recent">最近阅读</option>
+        <option value="added">添加时间</option>
+        <option value="name">书名排序</option>
+      </select>
+      <button class="btn-ghost" id="btn-open-stats">📊 阅读报告</button>
+      <button class="btn-ghost" id="btn-open-shortcuts-shelf">⌨ 快捷键</button>
+    </div>
+
+    <div id="book-grid" class="book-grid"></div>
+    <div id="empty-tip" class="empty-state" style="display:none;">
+      <div class="empty-icon">◈</div>
+      <p>书架暂无数据<br>点击「导入 txt」添加本地电子书，或使用「在线搜书」从公版书源获取</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 阅读页 ===== -->
+<div id="reader-page">
+  <div class="top-progress"><i id="global-progress-bar"></i></div>
+  <div class="reader-topbar">
+    <button class="btn-icon" id="btn-back-shelf">← 书架</button>
+    <div class="reader-title-box">
+      <div class="reader-title" id="reader-title"></div>
+      <div class="reader-subtitle" id="reader-subtitle">READING MODE</div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn-icon" id="btn-refresh-toc" style="display:none;" title="刷新在线目录">⟳ 目录</button>
+      <button class="btn-icon" id="btn-toggle-toc" title="目录 (T)">☰ 目录</button>
+      <button class="btn-icon" id="btn-open-find" title="全书搜索 (F)">⌕ 搜索</button>
+      <button class="btn-icon" id="btn-toggle-bookmark" title="书签 (B)">☆ 书签</button>
+      <button class="btn-icon" id="btn-cycle-mode" title="切换阅读方式 (V)">▤ 滚动</button>
+      <button class="btn-icon" id="btn-open-shortcuts-reader" title="快捷键" aria-label="快捷键说明">⌨</button>
+      <button class="btn-icon" id="btn-toggle-settings" title="阅读设置">⚙</button>
+    </div>
+  </div>
+  <div class="reader-main">
+    <aside id="toc-sidebar" class="hidden">
+      <div class="toc-head">
+        <span class="hud-label">CHAPTER INDEX</span>
+        <span class="hud-label" id="toc-count">0</span>
+      </div>
+      <div class="toc-search"><input id="toc-search-input" type="text" placeholder="筛选章节…"></div>
+      <div id="toc-list"></div>
+    </aside>
+    <div id="content-area">
+      <div id="chapter-content">
+        <div class="chapter-kicker" id="chapter-kicker">NEURAL READER // CHAPTER</div>
+        <h2 id="chapter-title"></h2>
+        <div id="chapter-text"></div>
+        <div id="page-footer" class="page-footer">
+          <span id="page-footer-book"></span>
+          <span id="page-footer-info"></span>
+        </div>
+      </div>
+    </div>
+    <aside id="triptych-right" class="hidden">
+      <div class="toc-head"><span class="hud-label">BOOKMARKS / 书签</span><span class="hud-label" id="tri-bm-count">0</span></div>
+      <div id="tri-bookmarks"></div>
+      <div class="settings-divider"></div>
+      <div class="toc-head"><span class="hud-label">READING / 阅读信息</span></div>
+      <div id="tri-info" class="tri-info"></div>
+      <div class="settings-divider"></div>
+      <div class="tri-shortcuts">
+        <button class="mini-btn" id="btn-tri-mode">切换翻页</button>
+        <button class="mini-btn" id="btn-tri-font-dec">A-</button>
+        <button class="mini-btn" id="btn-tri-font-inc">A+</button>
+        <button class="mini-btn" id="btn-tri-settings">更多设置</button>
+      </div>
+    </aside>
+  </div>
+  <div class="reader-bottombar">
+    <button class="btn-icon" id="prev-btn">◀ 上一章</button>
+    <div class="chapter-scrubber">
+      <input type="range" id="chapter-range" min="1" max="1" value="1" aria-label="章节跳转滑块">
+      <span class="scrubber-label" id="page-progress">1 / 1</span>
+    </div>
+    <button class="btn-icon" id="next-btn">下一章 ▶</button>
+    <button class="btn-icon" id="auto-btn" title="自动滚屏 (Space)">▶ 自动</button>
+    <button class="btn-icon" id="btn-open-bookmarks" title="书签列表">★ 书签</button>
+  </div>
+</div>
+
+<!-- ===== 设置浮层 ===== -->
+<div id="settings-panel">
+  <div class="panel-title"><span>DISPLAY SETTINGS</span><span>◈</span></div>
+  <div class="setting-row">
+    <span class="setting-label">主题</span>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <div class="theme-dot" data-theme-pick="classic-white" style="background:#ffffff;border:2px solid #cbd5e1" title="经典白"></div>
+      <div class="theme-dot" data-theme-pick="classic-beige" style="background:#f5efe0" title="米黄 / 羊皮纸"></div>
+      <div class="theme-dot" data-theme-pick="classic-green" style="background:#c7edcc" title="护眼绿"></div>
+      <div class="theme-dot" data-theme-pick="classic-gray" style="background:#f2f3f5" title="浅灰"></div>
+      <div class="theme-dot" data-theme-pick="classic-dark" style="background:#121212" title="夜间黑"></div>
+      <div class="theme-dot" data-theme-pick="classic-brown" style="background:#302922" title="暖棕"></div>
+      <div class="theme-dot" data-theme-pick="cyber" style="background:linear-gradient(135deg,#060a12,#38e8ff)" title="深空科技"></div>
+      <div class="theme-dot" data-theme-pick="auto" style="background:linear-gradient(135deg,#ffffff 50%,#121212 50%);border:2px solid #94a3b8" title="跟随系统"></div>
+    </div>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">字号</span>
+    <button class="step-btn" id="btn-font-dec">A-</button>
+    <span class="setting-value" id="font-size-value">18px</span>
+    <button class="step-btn" id="btn-font-inc">A+</button>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">行距</span>
+    <button class="step-btn" id="btn-lh-dec">-</button>
+    <span class="setting-value" id="line-height-value">1.9</span>
+    <button class="step-btn" id="btn-lh-inc">+</button>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">字体</span>
+    <select class="select-tech" style="flex:1;height:30px;" id="font-family-select">
+      <option value="body">系统黑体</option>
+      <option value="serif">宋体 / 衬线</option>
+      <option value="kai">楷体</option>
+    </select>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">版宽</span>
+    <select class="select-tech" style="flex:1;height:30px;" id="page-width-select">
+      <option value="620">紧凑</option>
+      <option value="720">标准</option>
+      <option value="880">宽屏</option>
+    </select>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">翻页</span>
+    <select class="select-tech" style="flex:1;height:30px;" id="read-mode-select">
+      <option value="scroll">上下滚动</option>
+      <option value="page-x">左右翻页</option>
+      <option value="dual">双页并排</option>
+      <option value="triptych">左中右三栏</option>
+    </select>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">动画</span>
+    <select class="select-tech" style="flex:1;height:30px;" id="page-anim-select">
+      <option value="slide">平移</option>
+      <option value="fade">淡入</option>
+      <option value="none">无</option>
+    </select>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">点区</span>
+    <label class="switch"><input type="checkbox" id="tap-zones-toggle"><span class="slider"></span></label>
+    <span style="font-size:11px;color:var(--text-sub);">左翻上页 / 中菜单 / 右翻下页</span>
+  </div>
+  <div class="settings-divider"></div>
+  <div class="setting-row">
+    <span class="setting-label">滚屏</span>
+    <span style="font-size:11px;color:var(--text-sub);">速度</span>
+    <input type="range" id="scroll-speed" min="20" max="140" step="10" aria-label="自动滚屏速度" style="flex:1;accent-color:var(--accent);">
+    <span class="setting-value" id="scroll-speed-value">60</span>
+  </div>
+  <div class="settings-divider"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="mini-btn" id="btn-export-book">⤓ 导出本书 txt</button>
+    <button class="mini-btn" id="btn-clear-cache" style="display:none;">✕ 清除章节缓存</button>
+    <button class="mini-btn" id="btn-close-settings">关闭</button>
+  </div>
+</div>
+
+<!-- ===== 在线搜书 ===== -->
+<div class="modal-mask" id="search-modal" role="dialog" aria-modal="true" aria-label="在线搜书">
+  <div class="modal">
+    <div class="modal-head"><h3>🔍 在线搜书 <span class="hud-label">REMOTE SEARCH</span></h3><button class="modal-close" data-close-modal="search-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body">
+      <div class="search-bar">
+        <input id="online-search-input" type="text" placeholder="输入书名 / 作者，如：西游记、聊斋">
+        <button class="btn" id="btn-do-online-search">搜索</button>
+      </div>
+      <div class="modal-hint" id="search-hint">聚合搜索所有已启用书源；内置公版书源：古腾堡计划（可用）、维基文库（需国际网络）</div>
+      <div id="search-results"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 书源管理 ===== -->
+<div class="modal-mask" id="source-modal" role="dialog" aria-modal="true" aria-label="书源管理">
+  <div class="modal" style="width:820px;">
+    <div class="modal-head"><h3>⚙ 书源管理 <span class="hud-label">SOURCE ENGINE</span></h3><button class="modal-close" data-close-modal="source-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body">
+      <div class="source-import-bar">
+        <button class="btn" id="btn-import-source-file">📁 导入文件</button>
+        <button class="btn-ghost" id="btn-open-subscription">🌐 网络链接</button>
+        <button class="btn-ghost" id="btn-import-clipboard">📋 剪贴板</button>
+        <button class="btn-ghost" id="btn-toggle-import-area">✎ 粘贴 JSON</button>
+        <button class="btn-ghost" id="btn-new-source">＋ 新建书源</button>
+      </div>
+      <input type="file" id="source-file-input" accept=".json,.txt,application/json,text/plain" multiple>
+
+      <div id="subscription-area" class="subscription-area" style="display:none;">
+        <div class="modal-hint" style="padding:0 0 8px;">网络导入：输入书源 JSON 地址或订阅地址，拉取后预览确认导入；已登记链接可在下方随时刷新。</div>
+        <div class="sub-row">
+          <input id="subscription-url" type="text" placeholder="输入书源 JSON / 订阅网络链接（https://.../sources.json），多个链接可换行分隔">
+          <button class="btn" id="btn-add-subscription">添加并导入</button>
+        </div>
+        <div id="subscription-list" class="subscription-list"></div>
+      </div>
+
+      <div id="import-area" class="import-area-wrap" style="display:none;">
+        <textarea class="import-area" id="source-paste" placeholder="粘贴书源 JSON（本应用原生格式或「阅读 Legado」格式，单个对象或数组），或粘贴订阅链接"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+          <button class="btn-ghost" id="btn-preview-paste">🔍 预览识别</button>
+          <button class="btn" id="btn-save-pasted-source">导入书源</button>
+        </div>
+      </div>
+
+      <div id="source-editor" class="source-editor" style="display:none;">
+        <div class="editor-title" id="source-editor-title">新建书源</div>
+        <div class="editor-grid">
+          <label>书源名称<input id="ed-name" type="text" placeholder="如：公版古籍站"></label>
+          <label>书源类型<select id="ed-type"><option value="chaptered">章节式</option><option value="whole">整本下载</option></select></label>
+          <label>主页地址<input id="ed-home" type="text" placeholder="https://example.com"></label>
+          <label>搜索地址<input id="ed-search-url" type="text" placeholder="https://example.com/search?q={{key}}"></label>
+          <label>搜索列表规则<input id="ed-search-rule" type="text" placeholder="CSS/XPath，如 .result a（默认 @text / @href）"></label>
+          <label>目录列表规则<input id="ed-toc-rule" type="text" placeholder="CSS/XPath，如 ul.chapter a（默认 @text / @href）"></label>
+          <label>正文规则<input id="ed-content-rule" type="text" placeholder="CSS/XPath，如 #content@text"></label>
+          <label>下载规则（整本）<input id="ed-download-rule" type="text" placeholder="整本下载时的正文选择器"></label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          <button class="btn-ghost" id="btn-cancel-source-editor">取消</button>
+          <button class="btn" id="btn-save-source-editor">保存书源</button>
+        </div>
+      </div>
+
+      <div id="import-preview" class="import-preview" style="display:none;"></div>
+
+      <div class="source-toolbar">
+        <input id="source-filter" type="text" placeholder="筛选书源名称 / 网址…">
+        <button class="btn-ghost" id="btn-test-all-sources">测试全部</button>
+      </div>
+      <div id="source-list"></div>
+
+      <div class="help-text">
+        <b>合规说明：</b>内置书源仅收录公有领域（公版）内容来源；自定义书源由用户自行导入并负责内容合规性。<br>
+        <b>支持导入：</b>① 本应用原生 JSON（search / toc / content / download 为 async 函数）；②「阅读 Legado」书源 JSON（bookSourceName / searchUrl / ruleSearch / ruleToc / ruleContent，支持 CSS、XPath、JSONPath、正则）；③ 网络链接（HTTP(S) 书源 JSON 或订阅地址，支持刷新）；④ 剪贴板 / 粘贴 JSON；⑤ 可视化新建。<br>
+        <b>安全提示：</b>自定义书源规则以 JavaScript 执行，请仅导入可信来源。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 书源导入预览 ===== -->
+<div class="modal-mask" id="import-confirm-modal" role="dialog" aria-modal="true" aria-label="书源导入预览">
+  <div class="modal" style="width:560px;">
+    <div class="modal-head"><h3>🔍 书源导入预览 <span class="hud-label">IMPORT PREVIEW</span></h3><button class="modal-close" data-close-modal="import-confirm-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body" id="import-confirm-body"></div>
+    <div class="modal-foot">
+      <button class="btn-ghost" id="btn-cancel-import">取消</button>
+      <button class="btn" id="btn-confirm-import">确认导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 全书搜索 ===== -->
+<div class="modal-mask" id="find-modal" role="dialog" aria-modal="true" aria-label="全书检索">
+  <div class="modal">
+    <div class="modal-head"><h3>⌕ 全书检索 <span class="hud-label">FULL-TEXT SCAN</span></h3><button class="modal-close" data-close-modal="find-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body">
+      <div class="search-bar">
+        <input id="find-input" type="text" placeholder="输入要检索的词句…">
+        <button class="btn" id="btn-do-book-search">检索</button>
+      </div>
+      <div class="modal-hint" id="find-hint">可检索本书全部已加载章节正文与章节标题；在线书籍未缓存章节需先阅读缓存</div>
+      <div id="find-results"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 书签 ===== -->
+<div class="modal-mask" id="bookmark-modal" role="dialog" aria-modal="true" aria-label="书签列表">
+  <div class="modal">
+    <div class="modal-head"><h3>★ 书签 <span class="hud-label">BOOKMARKS</span></h3><button class="modal-close" data-close-modal="bookmark-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body"><div id="bookmark-list"></div></div>
+  </div>
+</div>
+
+<!-- ===== 阅读报告 ===== -->
+<div class="modal-mask" id="stats-modal" role="dialog" aria-modal="true" aria-label="阅读报告">
+  <div class="modal" style="width:560px;">
+    <div class="modal-head"><h3>📊 阅读报告 <span class="hud-label">ANALYTICS</span></h3><button class="modal-close" data-close-modal="stats-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body" id="stats-body"></div>
+  </div>
+</div>
+
+<!-- ===== 备份与恢复 ===== -->
+<div class="modal-mask" id="backup-modal" role="dialog" aria-modal="true" aria-label="备份与恢复">
+  <div class="modal" style="width:580px;">
+    <div class="modal-head"><h3>⤓ 书架备份与恢复 <span class="hud-label">DATA VAULT</span></h3><button class="modal-close" data-close-modal="backup-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body">
+      <div class="modal-hint">备份包含：书架索引、阅读进度、书签、阅读统计、显示设置、自定义书源（<b>不含正文本体</b>，正文请分别导出 txt 或重新导入）。</div>
+      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+        <button class="btn" id="btn-export-backup">⤓ 导出备份 JSON</button>
+        <button class="btn-ghost" id="btn-restore-file">⤒ 从文件恢复</button>
+      </div>
+      <textarea class="backup-area" id="backup-paste" placeholder="也可在此粘贴备份 JSON 进行恢复"></textarea>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button class="btn-ghost" id="btn-restore-paste">恢复粘贴内容</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 快捷键 ===== -->
+<div class="modal-mask" id="shortcuts-modal" role="dialog" aria-modal="true" aria-label="快捷键说明">
+  <div class="modal" style="width:520px;">
+    <div class="modal-head"><h3>⌨ 快捷键 <span class="hud-label">HOTKEYS</span></h3><button class="modal-close" data-close-modal="shortcuts-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body"><div class="kbd-grid" id="kbd-grid"></div></div>
+  </div>
+</div>
+
+<input type="file" id="file-input" accept=".txt" multiple>
+<input type="file" id="backup-file-input" accept=".json">
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="sources.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
