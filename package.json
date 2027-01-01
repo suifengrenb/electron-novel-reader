@@ -1,0 +1,55 @@
+{
+  "name": "novel-reader",
+  "version": "2.0.0",
+  "description": "本地小说阅读器 - 支持txt导入与书源",
+  "main": "main.js",
+  "author": "任老师",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "com.novelreader.neural",
+    "productName": "小说阅读器",
+    "copyright": "Copyright © 2027 任老师",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "index.html",
+      "theme-boot.js",
+      "sources.js",
+      "app.js",
+      "style.css",
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "artifactName": "小说阅读器-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "小说阅读器",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "小说阅读器-${version}-便携版.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}
