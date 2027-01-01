@@ -1,0 +1,7 @@
+node_modules/
+dist/
+debug.log
+.workbuddy/
+*.log
+.DS_Store
+Thumbs.db
